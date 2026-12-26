@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ps5-trace-mcp · PS5 Frame-Time &amp; Span Profiler</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;background:#070b14;color:#f1f5f9;margin:0;padding:2rem}
+    .wrap{max-width:860px;margin:0 auto}
+    h1{margin:0 0 .4rem;color:#38bdf8}
+    p{color:#94a3b8}
+    .card{background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:1.25rem;margin-top:1rem}
+    ul{color:#cbd5e1;line-height:1.8}
+    code{color:#7dd3fc}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>ps5-trace-mcp</h1>
+    <p>Pure-Rust PS5 frame-time &amp; CPU/GPU span profiler with live UDP ingestion and Perfetto / Chrome Tracing export. Endpoint: <code>/mcp</code>.</p>
+    <div class="card">
+      <h3>Exposed MCP Tools (7)</h3>
+      <ul>
+        <li><code>ps5_trace_status</code> — UDP port &amp; buffered event counts</li>
+        <li><code>ps5_trace_ingest</code> — Push frame/span events directly</li>
+        <li><code>ps5_trace_frame_stats</code> — FPS, 1% lows, p50/p95/p99, stutters &amp; snapshot export</li>
+        <li><code>ps5_trace_hotspots</code> — Top CPU/GPU/shader spans ranked by total time</li>
+        <li><code>ps5_trace_export_perfetto</code> — Export Chrome Tracing / Perfetto JSON</li>
+        <li><code>ps5_trace_compare_runs</code> — A/B comparison across two snapshots</li>
+        <li><code>ps5_trace_clear</code> — Clear buffered telemetry</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,108 @@
+# Builds and tests ps5-trace-mcp (pure Rust + no_std trace-client) on Linux and Windows.
+# A vX.Y.Z tag publishes a release with native Linux/Windows binaries + SHA256SUMS.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  test-and-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            artifact: ps5-trace-mcp-linux-x86_64
+            bin: ps5-trace-mcp
+          - os: windows-latest
+            artifact: ps5-trace-mcp-windows-x86_64.exe
+            bin: ps5-trace-mcp.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check version sync
+        shell: bash
+        run: |
+          ws_ver="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+          if [ -z "$ws_ver" ]; then
+            echo "::error::Missing version in Cargo.toml"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$ws_ver" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $ws_ver"
+            exit 1
+          fi
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Rust unit tests and clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build release binary
+        run: cargo build --release --bin ps5-trace-mcp
+
+      - name: Official MCP Python SDK E2E test
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --bin ps5-trace-mcp
+          python3 -m venv .venv
+          .venv/bin/pip install --no-cache-dir "mcp>=2.4,<3" httpx pytest pytest-asyncio
+          .venv/bin/pytest -v tests/test_trace_mcp_e2e.py
+
+      - name: Package artifact
+        shell: bash
+        run: |
+          mkdir -p out
+          cp "target/release/${{ matrix.bin }}" "out/${{ matrix.artifact }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: test-and-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p out
+          gh run download "$GITHUB_RUN_ID" --name ps5-trace-mcp-linux-x86_64 --dir out
+          gh run download "$GITHUB_RUN_ID" --name ps5-trace-mcp-windows-x86_64.exe --dir out
+          (cd out && sha256sum ps5-trace-mcp-linux-x86_64 ps5-trace-mcp-windows-x86_64.exe | tee SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" \
+            out/ps5-trace-mcp-linux-x86_64 \
+            out/ps5-trace-mcp-windows-x86_64.exe \
+            out/SHA256SUMS \
+            --verify-tag \
+            --title "ps5-trace-mcp $GITHUB_REF_NAME" \
+            --generate-notes

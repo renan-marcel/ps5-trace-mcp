@@ -1,0 +1,9 @@
+[package]
+name = "ps5-trace-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Zero-allocation no_std binary UDP packet encoder/decoder for PS5 frame-time and CPU/GPU span telemetry."
+
+[dependencies]
